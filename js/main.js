@@ -371,3 +371,169 @@
     });
   });
 })();
+
+/**
+ * December decorations
+ * Active every year throughout December (Dec 1 00:00 through Dec 31 23:59:59).
+ * Snow matches the sky palette, respects prefers-reduced-motion, and pauses when the tab is hidden.
+ */
+(function(){
+  var root = document.documentElement;
+  var canvas = document.getElementById('snow-canvas');
+  var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+  var december = false;
+  var seasonTimer;
+  var reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  var width = 0, height = 0, dpr = 1;
+  var flakes = [];
+  var rafId = 0;
+  var lastTime = 0;
+
+  function isDarkTheme(){
+    var rootTheme = root.getAttribute('data-theme');
+    if(rootTheme === 'dark') return true;
+    if(rootTheme === 'light') return false;
+    return darkQuery ? darkQuery.matches : false;
+  }
+
+  function createFlake(randomY){
+    var depth = 0.35 + Math.random() * 0.65;
+    return {
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -10,
+      r: 1.1 + depth * 2.1,
+      vy: 22 + depth * 44, // px per second
+      vx: 6 + depth * 10,
+      swayAmp: 8 + Math.random() * 14,
+      swaySpeed: 0.4 + Math.random() * 0.7,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.22 + depth * 0.36,
+      tint: Math.random() < 0.7 ? 0 : 1
+    };
+  }
+
+  function resize(){
+    if(!ctx || !december) return;
+    width = window.innerWidth;
+    height = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var targetCount = Math.max(24, Math.min(60, Math.floor(width / 26)));
+    while(flakes.length < targetCount){
+      flakes.push(createFlake(true));
+    }
+    if(flakes.length > targetCount){
+      flakes.length = targetCount;
+    }
+  }
+
+  function drawFrame(now){
+    if(document.hidden || (reduceMotionQuery && reduceMotionQuery.matches)){
+      rafId = 0;
+      return;
+    }
+
+    if(!lastTime) lastTime = now;
+    var dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    ctx.clearRect(0, 0, width, height);
+
+    var dark = isDarkTheme();
+    var t = now / 1000;
+
+    for(var i = 0; i < flakes.length; i++){
+      var f = flakes[i];
+      f.y += f.vy * dt;
+      f.x += (f.vx + Math.sin(t * f.swaySpeed + f.phase) * f.swayAmp) * dt;
+
+      if(f.y - f.r > height){
+        f.y = -f.r - 4;
+        f.x = Math.random() * width;
+      }
+      if(f.x - f.r > width){
+        f.x = -f.r;
+      } else if(f.x + f.r < 0){
+        f.x = width + f.r;
+      }
+
+      if(dark){
+        ctx.fillStyle = f.tint === 0
+          ? 'rgba(236, 244, 255, ' + f.alpha.toFixed(2) + ')'
+          : 'rgba(122, 182, 238, ' + (f.alpha * 0.85).toFixed(2) + ')';
+      } else {
+        ctx.fillStyle = f.tint === 0
+          ? 'rgba(94, 167, 222, ' + (f.alpha * 0.85).toFixed(2) + ')'
+          : 'rgba(121, 183, 230, ' + (f.alpha * 0.75).toFixed(2) + ')';
+      }
+
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    rafId = requestAnimationFrame(drawFrame);
+  }
+
+  function start(){
+    if(!ctx || !december || (reduceMotionQuery && reduceMotionQuery.matches)) return;
+    if(!rafId && !document.hidden){
+      resize();
+      lastTime = 0;
+      rafId = requestAnimationFrame(drawFrame);
+    }
+  }
+
+  function stop(){
+    if(rafId){
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if(ctx) ctx.clearRect(0, 0, width, height);
+  }
+
+  function syncSeason(){
+    clearTimeout(seasonTimer);
+    var now = new Date();
+    var year = now.getFullYear();
+    december = now.getMonth() === 11;
+    root.classList.toggle('december-season', december);
+
+    if(december) start();
+    else stop();
+
+    var boundary = december ? new Date(year + 1, 0, 1) : new Date(year, 11, 1);
+    // Recheck daily until the boundary to stay within the browser timer limit.
+    seasonTimer = setTimeout(syncSeason, Math.min(boundary - now, 86400000));
+  }
+
+  window.addEventListener('resize', resize, { passive: true });
+  window.addEventListener('pageshow', syncSeason);
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden) stop();
+    else syncSeason();
+  });
+
+  if(reduceMotionQuery){
+    var onMotionChange = function(){
+      if(reduceMotionQuery.matches){
+        stop();
+      } else {
+        start();
+      }
+    };
+    if(reduceMotionQuery.addEventListener){
+      reduceMotionQuery.addEventListener('change', onMotionChange);
+    } else if(reduceMotionQuery.addListener){
+      reduceMotionQuery.addListener(onMotionChange);
+    }
+  }
+
+  syncSeason();
+})();
+
