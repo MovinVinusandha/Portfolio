@@ -374,24 +374,11 @@
  * Snow matches the sky palette, respects prefers-reduced-motion, and pauses when the tab is hidden.
  */
 (function(){
-  function isDecember(){
-    return new Date().getMonth() === 11;
-  }
-
   var root = document.documentElement;
-  var december = isDecember();
-  root.classList.toggle('december-season', december);
-
   var canvas = document.getElementById('snow-canvas');
-  if(!canvas || !canvas.getContext) return;
-
-  if(!december){
-    canvas.style.display = 'none';
-    return;
-  }
-
-  var ctx = canvas.getContext('2d');
-  if(!ctx) return;
+  var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+  var december = false;
+  var seasonTimer;
   var reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -424,6 +411,7 @@
   }
 
   function resize(){
+    if(!ctx || !december) return;
     width = window.innerWidth;
     height = window.innerHeight;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -441,12 +429,6 @@
   }
 
   function drawFrame(now){
-    if(!isDecember()){
-      stop();
-      canvas.style.display = 'none';
-      root.classList.remove('december-season');
-      return;
-    }
     if(document.hidden || (reduceMotionQuery && reduceMotionQuery.matches)){
       rafId = 0;
       return;
@@ -495,8 +477,9 @@
   }
 
   function start(){
-    if(reduceMotionQuery && reduceMotionQuery.matches) return;
+    if(!ctx || !december || (reduceMotionQuery && reduceMotionQuery.matches)) return;
     if(!rafId && !document.hidden){
+      resize();
       lastTime = 0;
       rafId = requestAnimationFrame(drawFrame);
     }
@@ -507,20 +490,29 @@
       cancelAnimationFrame(rafId);
       rafId = 0;
     }
-    ctx.clearRect(0, 0, width, height);
+    if(ctx) ctx.clearRect(0, 0, width, height);
   }
 
-  resize();
+  function syncSeason(){
+    clearTimeout(seasonTimer);
+    var now = new Date();
+    var year = now.getFullYear();
+    december = now.getMonth() === 11;
+    root.classList.toggle('december-season', december);
+
+    if(december) start();
+    else stop();
+
+    var boundary = december ? new Date(year + 1, 0, 1) : new Date(year, 11, 1);
+    // Recheck daily until the boundary to stay within the browser timer limit.
+    seasonTimer = setTimeout(syncSeason, Math.min(boundary - now, 86400000));
+  }
+
   window.addEventListener('resize', resize, { passive: true });
+  window.addEventListener('pageshow', syncSeason);
   document.addEventListener('visibilitychange', function(){
-    if(document.hidden){
-      if(rafId){
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-    } else {
-      start();
-    }
+    if(document.hidden) stop();
+    else syncSeason();
   });
 
   if(reduceMotionQuery){
@@ -538,6 +530,6 @@
     }
   }
 
-  start();
+  syncSeason();
 })();
 

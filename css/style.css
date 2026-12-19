@@ -14,6 +14,7 @@
   --c0:#ffffff; --c1:#e3f0fa; --c2:#8fc3ea; --c3:#5ea7de; --c4:#3f8fd0;
   --t0:#9fcdf0; --t1:#c6e1f6; --t2:#e4f1fb;
   --f0:#dcebf8; --f1:#8fc3ea; --f2:#5ea7de; --f3:#2c74b8; --foot-ink:#fff;
+  --ice-light:#fbfdff; --ice-shade:#dceffc; --ice-edge:#a1cde9; --ice-rim:#75b1d8; --ice-crack:#99c2dd; --ice-shadow:#255e9b;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
@@ -25,6 +26,7 @@
     --c0:#34557b; --c1:#2b4a6f; --c2:#223e5f; --c3:#1b3352; --c4:#152a45;
     --t0:#2e5079; --t1:#244368; --t2:#1b3454;
     --f0:#1f3652; --f1:#1a3049; --f2:#152a42; --f3:#10223a; --foot-ink:#cfe3f7;
+    --ice-light:#b5d4e9; --ice-shade:#8eb4d1; --ice-edge:#3c668a; --ice-rim:#466f94; --ice-crack:#7099b6; --ice-shadow:#030e21;
     color-scheme:dark;
   }
 }
@@ -36,6 +38,7 @@
   --c0:#34557b; --c1:#2b4a6f; --c2:#223e5f; --c3:#1b3352; --c4:#152a45;
   --t0:#2e5079; --t1:#244368; --t2:#1b3454;
   --f0:#1f3652; --f1:#1a3049; --f2:#152a42; --f3:#10223a; --foot-ink:#cfe3f7;
+  --ice-light:#b5d4e9; --ice-shade:#8eb4d1; --ice-edge:#3c668a; --ice-rim:#466f94; --ice-crack:#7099b6; --ice-shadow:#030e21;
   color-scheme:dark;
 }
 html{height:100%;scroll-padding-top:calc(env(safe-area-inset-top,0px) + 64px);scroll-behavior:smooth}
@@ -60,7 +63,9 @@ a{color:inherit}
 .nav a:hover{color:var(--ink)}
 
 /* ambient snow overlay */
-.snow-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:15}
+.snow-canvas{display:none;position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:15}
+
+:where(.december-season) .snow-canvas{display:block}
 
 /* page canvas: tool logos float in the background */
 .page{position:relative}
@@ -159,6 +164,8 @@ h1 .slash,
 .it{position:absolute;left:var(--x,0);bottom:var(--b,0);width:var(--w,40px);pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 .it.drift{left:0;animation:drift var(--dur) linear infinite;animation-delay:var(--delay,0s)}
 .it.k-docker.drift{animation-name:driftL}
+.ice-floe{display:none;position:absolute;left:0;bottom:var(--b);width:var(--w);height:auto;pointer-events:none;animation:drift var(--dur) linear infinite;animation-delay:var(--delay)}
+html.december-season .ice-floe{display:block}
 .it svg{display:block;width:100%;height:auto;overflow:visible;transition:filter .2s ease}
 .it:hover svg{filter:brightness(1.15) drop-shadow(0 2px 8px rgba(32,136,255,0.35))}
 .it.k-gear{color:var(--gear);opacity:.55}
@@ -568,6 +575,7 @@ html.december-season .docker-santa-cap{display:inline}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .snow-canvas{display:none}
+  .ice-floe{left:var(--still)}
   .it.drift{left:55%}
   .it.drift.hide-sm{display:none}
 }
