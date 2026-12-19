@@ -180,6 +180,8 @@ h1 .slash,
 .docker-brow{transform-origin:120px 104px;transform-box:view-box}
 .eye-open{transform-origin:120px 127px;transform-box:view-box;opacity:1}
 .eye-closed{transform-origin:120px 127px;transform-box:view-box;opacity:0}
+.docker-santa-cap{display:none}
+html.december-season .docker-santa-cap{display:inline}
 
 /* Single click: shallow dip */
 .it.diving .bob{animation:whaleShallowDip 1.3s cubic-bezier(0.35, 0, 0.2, 1) forwards !important}

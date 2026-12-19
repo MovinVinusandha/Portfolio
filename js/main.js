@@ -369,24 +369,29 @@
 })();
 
 /**
- * Ambient Snow Falling Effect
+ * December decorations
  * Active every year throughout December (Dec 1 00:00 through Dec 31 23:59:59).
- * Matches light/dark sky palette, respects prefers-reduced-motion, and pauses when tab is hidden.
+ * Snow matches the sky palette, respects prefers-reduced-motion, and pauses when the tab is hidden.
  */
 (function(){
-  var canvas = document.getElementById('snow-canvas');
-  if(!canvas || !canvas.getContext) return;
-
-  function isSnowSeason(){
+  function isDecember(){
     return new Date().getMonth() === 11;
   }
 
-  if(!isSnowSeason()){
+  var root = document.documentElement;
+  var december = isDecember();
+  root.classList.toggle('december-season', december);
+
+  var canvas = document.getElementById('snow-canvas');
+  if(!canvas || !canvas.getContext) return;
+
+  if(!december){
     canvas.style.display = 'none';
     return;
   }
 
   var ctx = canvas.getContext('2d');
+  if(!ctx) return;
   var reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -396,7 +401,7 @@
   var lastTime = 0;
 
   function isDarkTheme(){
-    var rootTheme = document.documentElement.getAttribute('data-theme');
+    var rootTheme = root.getAttribute('data-theme');
     if(rootTheme === 'dark') return true;
     if(rootTheme === 'light') return false;
     return darkQuery ? darkQuery.matches : false;
@@ -436,9 +441,10 @@
   }
 
   function drawFrame(now){
-    if(!isSnowSeason()){
+    if(!isDecember()){
       stop();
       canvas.style.display = 'none';
+      root.classList.remove('december-season');
       return;
     }
     if(document.hidden || (reduceMotionQuery && reduceMotionQuery.matches)){
