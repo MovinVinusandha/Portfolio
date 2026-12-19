@@ -367,3 +367,171 @@
     });
   });
 })();
+
+/**
+ * Ambient Snow Falling Effect
+ * Active every year throughout December (Dec 1 00:00 through Dec 31 23:59:59).
+ * Matches light/dark sky palette, respects prefers-reduced-motion, and pauses when tab is hidden.
+ */
+(function(){
+  var canvas = document.getElementById('snow-canvas');
+  if(!canvas || !canvas.getContext) return;
+
+  function isSnowSeason(){
+    return new Date().getMonth() === 11;
+  }
+
+  if(!isSnowSeason()){
+    canvas.style.display = 'none';
+    return;
+  }
+
+  var ctx = canvas.getContext('2d');
+  var reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  var width = 0, height = 0, dpr = 1;
+  var flakes = [];
+  var rafId = 0;
+  var lastTime = 0;
+
+  function isDarkTheme(){
+    var rootTheme = document.documentElement.getAttribute('data-theme');
+    if(rootTheme === 'dark') return true;
+    if(rootTheme === 'light') return false;
+    return darkQuery ? darkQuery.matches : false;
+  }
+
+  function createFlake(randomY){
+    var depth = 0.35 + Math.random() * 0.65;
+    return {
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -10,
+      r: 1.1 + depth * 2.1,
+      vy: 22 + depth * 44, // px per second
+      vx: 6 + depth * 10,
+      swayAmp: 8 + Math.random() * 14,
+      swaySpeed: 0.4 + Math.random() * 0.7,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.22 + depth * 0.36,
+      tint: Math.random() < 0.7 ? 0 : 1
+    };
+  }
+
+  function resize(){
+    width = window.innerWidth;
+    height = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var targetCount = Math.max(24, Math.min(60, Math.floor(width / 26)));
+    while(flakes.length < targetCount){
+      flakes.push(createFlake(true));
+    }
+    if(flakes.length > targetCount){
+      flakes.length = targetCount;
+    }
+  }
+
+  function drawFrame(now){
+    if(!isSnowSeason()){
+      stop();
+      canvas.style.display = 'none';
+      return;
+    }
+    if(document.hidden || (reduceMotionQuery && reduceMotionQuery.matches)){
+      rafId = 0;
+      return;
+    }
+
+    if(!lastTime) lastTime = now;
+    var dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    ctx.clearRect(0, 0, width, height);
+
+    var dark = isDarkTheme();
+    var t = now / 1000;
+
+    for(var i = 0; i < flakes.length; i++){
+      var f = flakes[i];
+      f.y += f.vy * dt;
+      f.x += (f.vx + Math.sin(t * f.swaySpeed + f.phase) * f.swayAmp) * dt;
+
+      if(f.y - f.r > height){
+        f.y = -f.r - 4;
+        f.x = Math.random() * width;
+      }
+      if(f.x - f.r > width){
+        f.x = -f.r;
+      } else if(f.x + f.r < 0){
+        f.x = width + f.r;
+      }
+
+      if(dark){
+        ctx.fillStyle = f.tint === 0
+          ? 'rgba(236, 244, 255, ' + f.alpha.toFixed(2) + ')'
+          : 'rgba(122, 182, 238, ' + (f.alpha * 0.85).toFixed(2) + ')';
+      } else {
+        ctx.fillStyle = f.tint === 0
+          ? 'rgba(94, 167, 222, ' + (f.alpha * 0.85).toFixed(2) + ')'
+          : 'rgba(121, 183, 230, ' + (f.alpha * 0.75).toFixed(2) + ')';
+      }
+
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    rafId = requestAnimationFrame(drawFrame);
+  }
+
+  function start(){
+    if(reduceMotionQuery && reduceMotionQuery.matches) return;
+    if(!rafId && !document.hidden){
+      lastTime = 0;
+      rafId = requestAnimationFrame(drawFrame);
+    }
+  }
+
+  function stop(){
+    if(rafId){
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    ctx.clearRect(0, 0, width, height);
+  }
+
+  resize();
+  window.addEventListener('resize', resize, { passive: true });
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){
+      if(rafId){
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else {
+      start();
+    }
+  });
+
+  if(reduceMotionQuery){
+    var onMotionChange = function(){
+      if(reduceMotionQuery.matches){
+        stop();
+      } else {
+        start();
+      }
+    };
+    if(reduceMotionQuery.addEventListener){
+      reduceMotionQuery.addEventListener('change', onMotionChange);
+    } else if(reduceMotionQuery.addListener){
+      reduceMotionQuery.addListener(onMotionChange);
+    }
+  }
+
+  start();
+})();
+
